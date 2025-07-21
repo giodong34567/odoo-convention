@@ -15,6 +15,9 @@
     <!-- Font Awesome for Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
 
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <style>
         /* Custom styles */
         body {
@@ -117,6 +120,14 @@
         .input-with-icon {
             padding-left: 2.5rem;
         }
+        .sales-view-tab.active {
+            background-color: #0ea5e9;
+            color: white;
+        }
+        .todo-item input:checked + span {
+            text-decoration: line-through;
+            color: #9ca3af;
+        }
     </style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -160,9 +171,19 @@
             <!-- Page 1: Sales Dashboard -->
             <div id="page-sales-dashboard" class="page-content flex flex-col h-full">
                 <header class="bg-white shadow-sm p-4 z-20">
-                    <h1 class="text-2xl font-semibold text-slate-900">Bảng Điều Khiển Check-in</h1>
+                    <h1 class="text-2xl font-semibold text-slate-900">Bảng Điều Khiển Sales</h1>
                 </header>
-                <div class="bg-white p-3 border-t border-slate-200 z-10">
+                <!-- View Switcher -->
+                <div class="bg-white p-2 border-t border-slate-200 z-10">
+                    <div id="sales-view-switcher" class="flex justify-center space-x-2 bg-slate-100 p-1 rounded-lg max-w-sm mx-auto">
+                        <button class="sales-view-tab flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors" data-view="list-view">Danh sách</button>
+                        <button class="sales-view-tab flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors" data-view="dashboard-view">Dashboard</button>
+                        <button class="sales-view-tab flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors" data-view="map-view">Đi Tuyến</button>
+                    </div>
+                </div>
+
+                <!-- Filters for Map View -->
+                <div id="map-view-filters" class="bg-white p-3 border-t border-slate-200 z-10 hidden">
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 items-center gap-4">
                         <div class="w-full relative">
                             <i class="fas fa-calendar-alt absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
@@ -182,7 +203,62 @@
                         </div>
                     </div>
                 </div>
-                <div class="flex-grow flex flex-col md:flex-row p-4 gap-4 overflow-hidden">
+
+                <!-- Dashboard & List View Filters -->
+                <div id="list-dashboard-filters" class="bg-white p-3 border-t border-slate-200 z-10">
+                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="relative">
+                            <label for="sales-dept-filter" class="block text-sm font-medium text-slate-700 mb-1">Phòng ban</label>
+                            <i class="fas fa-users absolute left-3 bottom-3 text-slate-400"></i>
+                            <select id="sales-dept-filter" class="w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 text-sm input-with-icon"></select>
+                        </div>
+                        <div class="lg:col-span-2">
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Khoảng thời gian</label>
+                            <div class="flex items-center space-x-2">
+                                <div class="relative w-1/2">
+                                    <i class="fas fa-calendar-day absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="date" id="sales-start-date-filter" class="w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 text-sm input-with-icon" title="Từ ngày">
+                                </div>
+                                <span class="text-slate-500">-</span>
+                                <div class="relative w-1/2">
+                                    <i class="fas fa-calendar-day absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="date" id="sales-end-date-filter" class="w-full rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 text-sm input-with-icon" title="Đến ngày">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashboard View -->
+                <div id="dashboard-view" class="sales-view hidden flex-grow p-4 overflow-y-auto">
+                    <div class="bg-white p-4 rounded-lg border border-slate-200">
+                        <canvas id="performance-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- List View -->
+                <div id="list-view" class="sales-view flex-grow p-4 overflow-y-auto">
+                     <div class="bg-white border rounded-lg border-slate-200 overflow-hidden">
+                        <table class="w-full divide-y divide-slate-200">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Nhân viên</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Check-ins</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Công việc</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Hoàn thành CV</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">KPI Doanh số</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Hoàn thành KPI</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sales-list-table-body" class="bg-white divide-y divide-slate-200">
+                                <!-- Sales list rows will be injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Map View -->
+                <div id="map-view" class="sales-view hidden flex-grow flex flex-col md:flex-row p-4 gap-4 overflow-hidden">
                     <div class="w-full md:w-1/3 lg:w-1/4 flex flex-col">
                         <div class="bg-white p-4 rounded-lg border border-slate-200 flex-grow flex flex-col overflow-hidden">
                             <div class="border-b pb-2 mb-3">
@@ -262,7 +338,7 @@
                 </div>
             </div>
             
-            <!-- Page 3: Set Target (formerly Target List) -->
+            <!-- Page 3: Set Target -->
             <div id="page-set-target" class="page-content hidden flex-col h-full">
                  <header class="bg-white shadow-sm p-4 z-20 flex justify-between items-center">
                     <h1 class="text-2xl font-semibold text-slate-900">Quản lý Mục tiêu</h1>
@@ -308,7 +384,6 @@
                     </div>
                 </div>
             </div>
-
         </main>
     </div>
 
@@ -355,6 +430,14 @@
                 <div class="flex items-center">
                     <input type="checkbox" id="task-important" class="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500">
                     <label for="task-important" class="ml-2 block text-sm text-slate-900">Đây là công việc quan trọng</label>
+                </div>
+                 <div class="border-t pt-4">
+                    <label class="block text-sm font-medium text-slate-700">Công việc con (Todo List)</label>
+                    <div id="todo-list-modal" class="mt-2 space-y-2"></div>
+                    <div class="flex items-center mt-2">
+                        <input type="text" id="new-todo-text" class="flex-grow rounded-md border-slate-300 shadow-sm focus:border-sky-500 focus:ring-sky-500 text-sm" placeholder="Thêm công việc con...">
+                        <button type="button" id="btn-add-todo" class="ml-2 bg-slate-200 text-slate-800 px-3 py-1.5 rounded-md hover:bg-slate-300 text-sm"><i class="fas fa-plus"></i></button>
+                    </div>
                 </div>
             </form>
             <div class="p-4 bg-slate-50 border-t flex justify-end space-x-2">
@@ -446,26 +529,26 @@
             { id: 'V007', employeeId: 'NV03', customerName: 'Anh Phong', storeName: 'Nhà hàng Cua Bể', phone: '0944987654', isPotential: false, taskContent: 'Giao hàng cua Cà Mau', timestamp: `${todayStr}T13:30:00`, location: { lat: 16.071, lng: 108.223 }, regionId: 'HC' },
         ];
         let tasks = [
-            { id: 1, name: 'Làm việc với nhà cung cấp Vua Cua', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: tomorrowStr, group: 'Nguồn hàng', content: 'Thương lượng giá mới cho lô hàng cua hoàng đế sắp tới.', tags: ['nhà cung cấp', 'giá', 'cua hoàng đế'], status: 'incomplete' },
-            { id: 2, name: 'Lên chương trình khuyến mãi 30/4', important: true, assignerId: 'NV02', assigneeId: 'NV03', dueDate: yesterdayStr, group: 'Marketing', content: 'Tạo combo hải sản cho gia đình, áp dụng từ 25/4 đến 2/5.', tags: ['khuyến mãi', 'marketing'], status: 'incomplete' },
-            { id: 3, name: 'Kiểm kê kho đông lạnh', important: false, assignerId: 'NV02', assigneeId: 'NV02', dueDate: nextWeekStr, group: 'Vận hành', content: 'Kiểm tra số lượng và HSD của tất cả mặt hàng trong kho đông lạnh.', tags: ['kho', 'kiểm kê'], status: 'incomplete' },
-            { id: 4, name: 'Gửi báo cáo sales tuần', important: false, assignerId: 'NV02', assigneeId: 'NV01', dueDate: todayStr, group: 'Báo cáo', content: 'Gửi báo cáo cho quản lý trước 5h chiều.', tags: ['báo cáo', 'sales'], status: 'completed' },
-            { id: 5, name: 'Phỏng vấn ứng viên Sales mới', important: false, assignerId: 'NV01', assigneeId: 'NV02', dueDate: tomorrowStr, group: 'Nhân sự', content: 'Phỏng vấn vòng 2 cho vị trí nhân viên kinh doanh khu vực Liên Chiểu.', tags: ['tuyển dụng', 'phỏng vấn'], status: 'incomplete' },
-            { id: 6, name: 'Thiết kế catalogue sản phẩm mới', important: true, assignerId: 'NV02', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Marketing', content: 'Bao gồm các sản phẩm mới: cua Alaska, vẹm xanh New Zealand.', tags: ['thiết kế', 'catalogue', 'sản phẩm mới'], status: 'incomplete' },
-            { id: 7, name: 'Đối soát công nợ với nhà hàng A', important: false, assignerId: 'NV01', assigneeId: 'NV01', dueDate: lastWeekStr, group: 'Công nợ', content: 'Đối soát công nợ quý 2/2025.', tags: ['công nợ', 'kế toán'], status: 'completed' },
-            { id: 8, name: 'Khảo sát giá thị trường cho tôm hùm', important: false, assignerId: 'NV02', assigneeId: 'NV03', dueDate: tomorrowStr, group: 'Nghiên cứu thị trường', content: 'Khảo sát giá bán lẻ tại các siêu thị lớn.', tags: ['giá', 'thị trường'], status: 'incomplete' },
-            { id: 9, name: 'Họp team sales tháng 7', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: todayStr, group: 'Họp', content: 'Review KPI và kế hoạch tháng 8.', tags: ['họp', 'sales', 'kpi'], status: 'incomplete' },
-            { id: 10, name: 'Xử lý khiếu nại từ Khách sạn Grand Mercure', important: true, assignerId: 'NV01', assigneeId: 'NV01', dueDate: todayStr, group: 'Chăm sóc khách hàng', content: 'Khách hàng phản ánh chất lượng cá hồi không đồng đều.', tags: ['khiếu nại', 'chất lượng'], status: 'incomplete' },
-            { id: 11, name: 'Đào tạo sản phẩm mới cho nhân viên', important: false, assignerId: 'NV02', assigneeId: 'NV02', dueDate: nextWeekStr, group: 'Đào tạo', content: 'Đào tạo về các loại hàu và cách bảo quản.', tags: ['đào tạo', 'sản phẩm mới'], status: 'incomplete' },
-            { id: 12, name: 'Thanh toán hóa đơn cho nhà cung cấp B', important: false, assignerId: 'NV01', assigneeId: 'NV02', dueDate: yesterdayStr, group: 'Công nợ', content: 'Thanh toán hóa đơn nhập khẩu cá ngừ.', tags: ['công nợ', 'thanh toán'], status: 'completed' },
-            { id: 13, name: 'Cập nhật website', important: false, assignerId: 'NV02', assigneeId: 'NV03', dueDate: tomorrowStr, group: 'Marketing', content: 'Đăng bài viết về "Cách phân biệt hải sản tươi sống".', tags: ['website', 'content'], status: 'incomplete' },
-            { id: 14, name: 'Tìm kiếm nhà cung cấp mực nang mới', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: nextWeekStr, group: 'Nguồn hàng', content: 'Tìm ít nhất 3 nhà cung cấp tiềm năng.', tags: ['nhà cung cấp', 'mực nang'], status: 'incomplete' },
-            { id: 15, name: 'Setup gian hàng hội chợ ẩm thực', important: true, assignerId: 'NV02', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Sự kiện', content: 'Chuẩn bị vật dụng, banner, sản phẩm trưng bày.', tags: ['sự kiện', 'hội chợ'], status: 'incomplete' },
-            { id: 16, name: 'Báo cáo tồn kho cuối tháng', important: false, assignerId: 'NV01', assigneeId: 'NV02', dueDate: tomorrowStr, group: 'Báo cáo', content: 'Lập báo cáo tồn kho chi tiết gửi cho quản lý.', tags: ['báo cáo', 'kho'], status: 'incomplete' },
-            { id: 17, name: 'Làm lại hợp đồng với siêu thị Lotte Mart', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: todayStr, group: 'Hợp đồng', content: 'Thương lượng lại các điều khoản về chiết khấu và giao hàng.', tags: ['hợp đồng', 'khách hàng lớn'], status: 'incomplete' },
-            { id: 18, name: 'Gửi quà tặng cho khách hàng VIP', important: false, assignerId: 'NV02', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Chăm sóc khách hàng', content: 'Chuẩn bị quà và thiệp cho 10 khách hàng VIP.', tags: ['quà tặng', 'vip'], status: 'completed' },
-            { id: 19, name: 'Sửa chữa hệ thống làm lạnh kho số 2', important: true, assignerId: 'NV02', assigneeId: 'NV02', dueDate: yesterdayStr, group: 'Vận hành', content: 'Hệ thống báo lỗi, cần gọi kỹ thuật kiểm tra gấp.', tags: ['bảo trì', 'kho'], status: 'incomplete' },
-            { id: 20, name: 'Phân tích đối thủ cạnh tranh', important: false, assignerId: 'NV01', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Nghiên cứu thị trường', content: 'Phân tích giá và sản phẩm của 3 đối thủ chính.', tags: ['đối thủ', 'phân tích'], status: 'incomplete' },
+            { id: 1, name: 'Làm việc với nhà cung cấp Vua Cua', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: tomorrowStr, group: 'Nguồn hàng', content: 'Thương lượng giá mới cho lô hàng cua hoàng đế sắp tới.', tags: ['nhà cung cấp', 'giá', 'cua hoàng đế'], status: 'incomplete', completionDate: null, todos: [{id: 1, text: 'Gửi email yêu cầu báo giá', completed: true}, {id: 2, text: 'Soạn thảo hợp đồng mới', completed: false}] },
+            { id: 2, name: 'Lên chương trình khuyến mãi 30/4', important: true, assignerId: 'NV02', assigneeId: 'NV03', dueDate: yesterdayStr, group: 'Marketing', content: 'Tạo combo hải sản cho gia đình, áp dụng từ 25/4 đến 2/5.', tags: ['khuyến mãi', 'marketing'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 3, name: 'Kiểm kê kho đông lạnh', important: false, assignerId: 'NV02', assigneeId: 'NV02', dueDate: nextWeekStr, group: 'Vận hành', content: 'Kiểm tra số lượng và HSD của tất cả mặt hàng trong kho đông lạnh.', tags: ['kho', 'kiểm kê'], status: 'incomplete', completionDate: null, todos: [{id: 1, text: 'Kiểm tra tôm', completed: false}, {id: 2, text: 'Kiểm tra cá', completed: false}, {id: 3, text: 'Kiểm tra mực', completed: false}] },
+            { id: 4, name: 'Gửi báo cáo sales tuần', important: false, assignerId: 'NV02', assigneeId: 'NV01', dueDate: todayStr, group: 'Báo cáo', content: 'Gửi báo cáo cho quản lý trước 5h chiều.', tags: ['báo cáo', 'sales'], status: 'completed', completionDate: todayStr, todos: [] },
+            { id: 5, name: 'Phỏng vấn ứng viên Sales mới', important: false, assignerId: 'NV01', assigneeId: 'NV02', dueDate: tomorrowStr, group: 'Nhân sự', content: 'Phỏng vấn vòng 2 cho vị trí nhân viên kinh doanh khu vực Liên Chiểu.', tags: ['tuyển dụng', 'phỏng vấn'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 6, name: 'Thiết kế catalogue sản phẩm mới', important: true, assignerId: 'NV02', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Marketing', content: 'Bao gồm các sản phẩm mới: cua Alaska, vẹm xanh New Zealand.', tags: ['thiết kế', 'catalogue', 'sản phẩm mới'], status: 'incomplete', completionDate: null, todos: [{id: 1, text: 'Chụp ảnh sản phẩm', completed: true}, {id: 2, text: 'Viết nội dung', completed: true}, {id: 3, text: 'Gửi in', completed: false}] },
+            { id: 7, name: 'Đối soát công nợ với nhà hàng A', important: false, assignerId: 'NV01', assigneeId: 'NV01', dueDate: lastWeekStr, group: 'Công nợ', content: 'Đối soát công nợ quý 2/2025.', tags: ['công nợ', 'kế toán'], status: 'completed', completionDate: yesterdayStr, todos: [] },
+            { id: 8, name: 'Khảo sát giá thị trường cho tôm hùm', important: false, assignerId: 'NV02', assigneeId: 'NV03', dueDate: tomorrowStr, group: 'Nghiên cứu thị trường', content: 'Khảo sát giá bán lẻ tại các siêu thị lớn.', tags: ['giá', 'thị trường'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 9, name: 'Họp team sales tháng 7', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: todayStr, group: 'Họp', content: 'Review KPI và kế hoạch tháng 8.', tags: ['họp', 'sales', 'kpi'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 10, name: 'Xử lý khiếu nại từ Khách sạn Grand Mercure', important: true, assignerId: 'NV01', assigneeId: 'NV01', dueDate: todayStr, group: 'Chăm sóc khách hàng', content: 'Khách hàng phản ánh chất lượng cá hồi không đồng đều.', tags: ['khiếu nại', 'chất lượng'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 11, name: 'Đào tạo sản phẩm mới cho nhân viên', important: false, assignerId: 'NV02', assigneeId: 'NV02', dueDate: nextWeekStr, group: 'Đào tạo', content: 'Đào tạo về các loại hàu và cách bảo quản.', tags: ['đào tạo', 'sản phẩm mới'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 12, name: 'Thanh toán hóa đơn cho nhà cung cấp B', important: false, assignerId: 'NV01', assigneeId: 'NV02', dueDate: yesterdayStr, group: 'Công nợ', content: 'Thanh toán hóa đơn nhập khẩu cá ngừ.', tags: ['công nợ', 'thanh toán'], status: 'completed', completionDate: lastWeekStr, todos: [] },
+            { id: 13, name: 'Cập nhật website', important: false, assignerId: 'NV02', assigneeId: 'NV03', dueDate: tomorrowStr, group: 'Marketing', content: 'Đăng bài viết về "Cách phân biệt hải sản tươi sống".', tags: ['website', 'content'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 14, name: 'Tìm kiếm nhà cung cấp mực nang mới', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: nextWeekStr, group: 'Nguồn hàng', content: 'Tìm ít nhất 3 nhà cung cấp tiềm năng.', tags: ['nhà cung cấp', 'mực nang'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 15, name: 'Setup gian hàng hội chợ ẩm thực', important: true, assignerId: 'NV02', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Sự kiện', content: 'Chuẩn bị vật dụng, banner, sản phẩm trưng bày.', tags: ['sự kiện', 'hội chợ'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 16, name: 'Báo cáo tồn kho cuối tháng', important: false, assignerId: 'NV01', assigneeId: 'NV02', dueDate: tomorrowStr, group: 'Báo cáo', content: 'Lập báo cáo tồn kho chi tiết gửi cho quản lý.', tags: ['báo cáo', 'kho'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 17, name: 'Làm lại hợp đồng với siêu thị Lotte Mart', important: true, assignerId: 'NV02', assigneeId: 'NV01', dueDate: todayStr, group: 'Hợp đồng', content: 'Thương lượng lại các điều khoản về chiết khấu và giao hàng.', tags: ['hợp đồng', 'khách hàng lớn'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 18, name: 'Gửi quà tặng cho khách hàng VIP', important: false, assignerId: 'NV02', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Chăm sóc khách hàng', content: 'Chuẩn bị quà và thiệp cho 10 khách hàng VIP.', tags: ['quà tặng', 'vip'], status: 'completed', completionDate: todayStr, todos: [] },
+            { id: 19, name: 'Sửa chữa hệ thống làm lạnh kho số 2', important: true, assignerId: 'NV02', assigneeId: 'NV02', dueDate: yesterdayStr, group: 'Vận hành', content: 'Hệ thống báo lỗi, cần gọi kỹ thuật kiểm tra gấp.', tags: ['bảo trì', 'kho'], status: 'incomplete', completionDate: null, todos: [] },
+            { id: 20, name: 'Phân tích đối thủ cạnh tranh', important: false, assignerId: 'NV01', assigneeId: 'NV03', dueDate: nextWeekStr, group: 'Nghiên cứu thị trường', content: 'Phân tích giá và sản phẩm của 3 đối thủ chính.', tags: ['đối thủ', 'phân tích'], status: 'incomplete', completionDate: null, todos: [] },
         ];
         let targets = [
             { id: 1, employeeId: 'NV01', targetAmount: 500000000, currentAmount: 150000000, startDate: '2025-07-01', endDate: '2025-07-31' },
@@ -489,6 +572,11 @@
         const checkinList = document.getElementById('checkin-list');
         const checkinListTitle = document.getElementById('checkin-list-title');
         const checkinSummary = document.getElementById('checkin-summary');
+        const salesViewSwitcher = document.getElementById('sales-view-switcher');
+        const salesListTableBody = document.getElementById('sales-list-table-body');
+        const salesDeptFilter = document.getElementById('sales-dept-filter');
+        const salesStartDateFilter = document.getElementById('sales-start-date-filter');
+        const salesEndDateFilter = document.getElementById('sales-end-date-filter');
         
         // Task Management Elements
         const taskListContainer = document.getElementById('task-list-container');
@@ -525,6 +613,8 @@
         let markersLayer = null;
         let legendControl = null;
         let currentTaskFilter = 'all';
+        let currentSalesView = 'list-view';
+        let performanceChart = null;
 
         // --- NAVIGATION LOGIC ---
         function switchPage(pageId) {
@@ -533,7 +623,7 @@
             navItems.forEach(item => {
                 item.classList.toggle('active', item.dataset.page === pageId);
             });
-            if (pageId === 'page-sales-dashboard' && !map) {
+            if (pageId === 'page-sales-dashboard') {
                 initializeSalesDashboard();
             }
             if (pageId === 'page-task-management') {
@@ -554,18 +644,66 @@
         });
 
         // --- SALES DASHBOARD LOGIC ---
-        function initializeSalesDashboard() {
-            map = L.map('map').setView([16.0544, 108.2022], 13);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            }).addTo(map);
-            markersLayer = new L.FeatureGroup().addTo(map);
+        function switchSalesView(viewId) {
+            currentSalesView = viewId;
+            document.querySelectorAll('.sales-view').forEach(view => view.classList.add('hidden'));
+            document.getElementById(viewId).classList.remove('hidden');
+            document.querySelectorAll('.sales-view-tab').forEach(tab => {
+                tab.classList.toggle('active', tab.dataset.view === viewId);
+            });
             
-            populateSalesFilters();
-            updateSalesDisplay();
-            renderLegend();
+            const mapFilters = document.getElementById('map-view-filters');
+            const listDashboardFilters = document.getElementById('list-dashboard-filters');
 
-            [dateFilter, employeeFilter, regionFilter].forEach(el => el.addEventListener('change', updateSalesDisplay));
+            if (viewId === 'map-view') {
+                mapFilters.classList.remove('hidden');
+                listDashboardFilters.classList.add('hidden');
+                if (map) map.invalidateSize();
+                updateSalesDisplay();
+            } else {
+                mapFilters.classList.add('hidden');
+                listDashboardFilters.classList.remove('hidden');
+            }
+
+            if(viewId === 'list-view') {
+                renderSalesListView();
+            }
+            if(viewId === 'dashboard-view') {
+                renderPerformanceDashboard();
+            }
+        }
+
+        function initializeSalesDashboard() {
+            if (!map) { // Only initialize once
+                map = L.map('map').setView([16.0544, 108.2022], 13);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                }).addTo(map);
+                markersLayer = new L.FeatureGroup().addTo(map);
+                
+                populateSalesFilters();
+                renderLegend();
+                [dateFilter, employeeFilter, regionFilter].forEach(el => el.addEventListener('change', updateSalesDisplay));
+
+                salesViewSwitcher.addEventListener('click', e => {
+                    if (e.target.matches('.sales-view-tab')) {
+                        switchSalesView(e.target.dataset.view);
+                    }
+                });
+
+                populateDashboardFilters();
+                [salesDeptFilter, salesStartDateFilter, salesEndDateFilter].forEach(el => el.addEventListener('change', () => {
+                    renderSalesListView();
+                    renderPerformanceDashboard();
+                }));
+            }
+            
+            const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().slice(0,10);
+            const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().slice(0,10);
+            salesStartDateFilter.value = firstDayOfMonth;
+            salesEndDateFilter.value = lastDayOfMonth;
+            
+            switchSalesView(currentSalesView); 
         }
 
         function getCustomerType(checkin) { return checkin.isPotential ? 'potential' : 'regular'; }
@@ -664,15 +802,151 @@
             let filteredData = checkins.filter(c => c.timestamp && c.timestamp.startsWith(selectedDate));
             if (selectedEmployee !== 'all') filteredData = filteredData.filter(c => c.employeeId === selectedEmployee);
             if (selectedRegion !== 'all') filteredData = filteredData.filter(c => c.regionId === selectedRegion);
-            if (selectedRegion !== 'all') {
-                const region = regions.find(r => r.id === selectedRegion);
-                if (region) map.setView(region.center, region.zoom);
-            } else if (filteredData.length === 0) {
-                 map.setView([16.0544, 108.2022], 13);
+            if (currentSalesView === 'map-view') {
+                if (selectedRegion !== 'all') {
+                    const region = regions.find(r => r.id === selectedRegion);
+                    if (region) map.setView(region.center, region.zoom);
+                } else if (filteredData.length === 0) {
+                     map.setView([16.0544, 108.2022], 13);
+                }
+                const sortedData = filteredData.sort((a,b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+                renderCheckinList(sortedData);
+                renderMap(sortedData);
             }
-            const sortedData = filteredData.sort((a,b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-            renderCheckinList(sortedData);
-            renderMap(sortedData);
+        }
+
+        function getEmployeeStats(employeeId, startDate, endDate) {
+            const employeeTasks = tasks.filter(t => t.assigneeId === employeeId);
+            const completedTasks = employeeTasks.filter(t => t.status === 'completed').length;
+            const taskCompletion = employeeTasks.length > 0 ? (completedTasks / employeeTasks.length) * 100 : 0;
+            
+            const employeeCheckins = checkins.filter(c => {
+                const checkinDate = c.timestamp.slice(0, 10);
+                return c.employeeId === employeeId && checkinDate >= startDate && checkinDate <= endDate;
+            }).length;
+
+            const relevantTargets = targets.filter(t => {
+                return t.employeeId === employeeId && t.startDate <= endDate && t.endDate >= startDate;
+            });
+
+            const totalTarget = relevantTargets.reduce((sum, t) => sum + t.targetAmount, 0);
+            const totalCurrent = relevantTargets.reduce((sum, t) => sum + t.currentAmount, 0);
+            const kpiCompletion = totalTarget > 0 ? (totalCurrent / totalTarget) * 100 : 0;
+
+            return {
+                checkinCount: employeeCheckins,
+                taskCount: employeeTasks.length,
+                taskCompletion: taskCompletion,
+                kpiTarget: totalTarget,
+                kpiCompletion: kpiCompletion
+            };
+        }
+
+        function renderSalesListView() {
+            const startDate = salesStartDateFilter.value;
+            const endDate = salesEndDateFilter.value;
+            const selectedDept = salesDeptFilter.value;
+
+            let filteredEmployees = employees;
+            if (selectedDept !== 'all') {
+                filteredEmployees = employees.filter(e => e.department === selectedDept);
+            }
+
+            salesListTableBody.innerHTML = '';
+            filteredEmployees.forEach(emp => {
+                const stats = getEmployeeStats(emp.id, startDate, endDate);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm font-medium text-slate-900">${emp.name}</div>
+                        <div class="text-sm text-slate-500">${emp.department}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">${stats.checkinCount}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">${stats.taskCount}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">${stats.taskCompletion.toFixed(0)}%</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-900 font-medium">${new Intl.NumberFormat('vi-VN').format(stats.kpiTarget)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">${stats.kpiCompletion.toFixed(0)}%</td>
+                `;
+                salesListTableBody.appendChild(row);
+            });
+        }
+
+        function populateDashboardFilters() {
+            salesDeptFilter.innerHTML = '<option value="all">Tất cả phòng ban</option>';
+            const departments = [...new Set(employees.map(e => e.department))];
+            departments.forEach(dept => {
+                const option = document.createElement('option');
+                option.value = dept;
+                option.textContent = dept;
+                salesDeptFilter.appendChild(option);
+            });
+        }
+
+        function renderPerformanceDashboard() {
+            const startDate = salesStartDateFilter.value;
+            const endDate = salesEndDateFilter.value;
+            const selectedDept = salesDeptFilter.value;
+
+            let filteredEmployees = employees;
+            if (selectedDept !== 'all') {
+                filteredEmployees = employees.filter(e => e.department === selectedDept);
+            }
+
+            const labels = filteredEmployees.map(e => e.name);
+            const taskData = filteredEmployees.map(e => getEmployeeStats(e.id, startDate, endDate).taskCompletion);
+            const kpiData = filteredEmployees.map(e => getEmployeeStats(e.id, startDate, endDate).kpiCompletion);
+
+            const ctx = document.getElementById('performance-chart').getContext('2d');
+            
+            if(performanceChart) {
+                performanceChart.destroy();
+            }
+
+            performanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '% Hoàn thành Công việc',
+                            data: taskData,
+                            backgroundColor: 'rgba(54, 162, 235, 0.6)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: '% Hoàn thành KPI',
+                            data: kpiData,
+                            backgroundColor: 'rgba(255, 159, 64, 0.6)',
+                            borderColor: 'rgba(255, 159, 64, 1)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                             ticks: {
+                                callback: function(value) {
+                                    return value + '%'
+                                }
+                            }
+                        }
+                    },
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Biểu đồ Hiệu suất Nhân viên'
+                        }
+                    }
+                }
+            });
         }
 
         // --- TASK MANAGEMENT LOGIC ---
@@ -996,6 +1270,7 @@
         function openTargetModal(targetId = null) {
             const form = document.getElementById('target-form');
             form.reset();
+            populateTargetModalDropdowns();
 
             if (targetId) {
                 const target = targets.find(t => t.id === targetId);
@@ -1018,6 +1293,40 @@
         function closeTargetModal() {
             targetModal.classList.add('hidden');
             targetModal.classList.remove('flex');
+        }
+
+        function populateTargetModalDropdowns() {
+             targetEmployeeSelect.innerHTML = '';
+            employees.forEach(emp => {
+                const option = document.createElement('option');
+                option.value = emp.id;
+                option.textContent = emp.name;
+                targetEmployeeSelect.appendChild(option);
+            });
+        }
+
+        function handleTargetPeriodChange() {
+            const preset = targetPeriodPreset.value;
+            const now = new Date();
+            let start = new Date();
+            let end = new Date();
+
+            if (preset === 'this_month') {
+                start = new Date(now.getFullYear(), now.getMonth(), 1);
+                end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+            } else if (preset === 'this_quarter') {
+                const quarter = Math.floor(now.getMonth() / 3);
+                start = new Date(now.getFullYear(), quarter * 3, 1);
+                end = new Date(now.getFullYear(), quarter * 3 + 3, 0);
+            } else if (preset === 'this_year') {
+                start = new Date(now.getFullYear(), 0, 1);
+                end = new Date(now.getFullYear(), 11, 31);
+            } else {
+                return; // Do nothing for custom
+            }
+            
+            targetStartDate.value = start.toISOString().slice(0,10);
+            targetEndDate.value = end.toISOString().slice(0,10);
         }
 
         function saveTarget() {
@@ -1084,6 +1393,7 @@
         btnCreateTarget.addEventListener('click', () => openTargetModal());
         btnCancelTarget.addEventListener('click', closeTargetModal);
         btnSaveTarget.addEventListener('click', saveTarget);
+        targetPeriodPreset.addEventListener('change', handleTargetPeriodChange);
         targetAmount.addEventListener('input', (e) => {
             let value = e.target.value.replace(/,/g, '');
             if (!isNaN(value) && value.length > 0) {
